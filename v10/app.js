@@ -2418,9 +2418,18 @@
         HolidayAudio.prefetchVoice(wheelVoiceUrl(outcome.sectorIndex, outcome.variantIndex || 0, state.lang));
       });
 
+    let finished = false;
+    let watchdogTimer = 0;
+
     function finishSpin() {
+      if (finished) return;
+      finished = true;
+      if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = 0; }
       try {
         const res = outcome || pickLocalWheelOutcome();
+        if (!decelStarted || performance.now() - decelT0 < decelDurMs - 60) {
+          state.wheelAngle = ((-res.sectorIndex * arc) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        }
         const vIdx = Number(res.variantIndex || 0);
         state.lastWheelRes = res;
         state.wheelSpinning = false;
@@ -2463,6 +2472,7 @@
     }
 
     function animWheel(now) {
+      if (finished) return;
       const dtSec = Math.min(0.06, Math.max(0.001, (now - prevT) / 1000));
       prevT = now;
 
@@ -2512,6 +2522,9 @@
         finishSpin();
       }
     }
+    watchdogTimer = setTimeout(() => {
+      if (!finished) finishSpin();
+    }, 5600);
     requestAnimationFrame(animWheel);
   }
 
